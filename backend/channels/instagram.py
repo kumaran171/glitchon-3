@@ -34,13 +34,17 @@ async def receive_instagram_message(request: Request, db: Session = Depends(get_
         message = messaging.get("message", {})
         text = message.get("text", "")
 
-        if text:
+        if text and sender_id:
             msg_router = MessageRouter(db)
-            await msg_router.handle_message(
+            result = await msg_router.handle_message(
                 channel="instagram",
                 channel_user_id=sender_id,
                 message_text=text,
             )
+
+            # Send the AI response back to the user via Instagram DM
+            if "agent_response" in result:
+                await send_instagram_dm(sender_id, result["agent_response"])
 
     except (KeyError, IndexError) as e:
         print(f"Error parsing Instagram message: {e}")

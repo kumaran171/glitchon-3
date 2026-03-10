@@ -9,6 +9,7 @@ from services.scoring import ScoringService
 from services.appointment import AppointmentService
 from services.nurture import NurtureService
 from services.ai_engine import AIEngine
+from services.knowledge_retriever import KnowledgeRetriever
 
 
 class MessageRouter:
@@ -22,6 +23,7 @@ class MessageRouter:
         self.scoring = ScoringService(db)
         self.appointment = AppointmentService(db)
         self.nurture = NurtureService(db)
+        self.knowledge = KnowledgeRetriever(db)
 
     async def handle_message(
         self, channel: str, channel_user_id: str, message_text: str
@@ -117,7 +119,13 @@ class MessageRouter:
             self.db.commit()
 
             try:
-                ai_response = self.ai.answer_followup_question(message_text)
+                # Build dynamic context from knowledge base
+                lead_ctx = {
+                    "service_interest": lead.service_interest,
+                    "name": lead.name,
+                }
+                knowledge_context = self.knowledge.build_context(message_text, lead_ctx)
+                ai_response = self.ai.answer_followup_question(message_text, knowledge_context)
             except Exception:
                 ai_response = "Thank you for your message! A member of our team will be in touch shortly."
 

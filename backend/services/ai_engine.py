@@ -12,20 +12,24 @@ class AIEngine:
         if settings.groq_api_key:
             self.client = Groq(api_key=settings.groq_api_key)
             self.model = "llama3-8b-8192"
-            self.system_prompt = get_full_context()
+            self.base_system_prompt = get_full_context()
         else:
             self.client = None
             self.model = None
 
-    def _generate(self, prompt: str) -> str:
+    def _generate(self, prompt: str, extra_context: str = "") -> str:
         if not self.client:
             raise Exception("Groq client not initialized")
-            
+
+        system_content = self.base_system_prompt
+        if extra_context:
+            system_content += "\n" + extra_context
+
         messages = [
-            {"role": "system", "content": self.system_prompt},
+            {"role": "system", "content": system_content},
             {"role": "user", "content": prompt}
         ]
-        
+
         response = self.client.chat.completions.create(
             model=self.model,
             messages=messages,
@@ -166,12 +170,12 @@ JSON:"""
         else:
             return fallback_response
 
-    def answer_followup_question(self, question: str) -> str:
+    def answer_followup_question(self, question: str, knowledge_context: str = "") -> str:
         """Answer a question strictly using the knowledge base."""
-        prompt = f"A patient who is already in our system asked a follow-up question. Question: '{question}'. Answer them concisely and politely, using ONLY the facts in your knowledge base."
+        prompt = f"A patient who is already in our system asked a follow-up question. Question: '{question}'. Answer them concisely and politely, using ONLY the facts in your knowledge base. If the retrieved knowledge section contains relevant data, use it in your answer."
         if self.client:
             try:
-                return self._generate(prompt).strip()
+                return self._generate(prompt, extra_context=knowledge_context).strip()
             except Exception as e:
                 print(f"FAILED AI GENERATION IN answer_followup_question: {e}")
                 raise e
